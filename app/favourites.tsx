@@ -1,5 +1,5 @@
-// app/favourites.tsx
-import React, { useState } from "react";
+import { useRouter } from "expo-router";
+import React, { useMemo, useState } from "react";
 import {
   Dimensions,
   FlatList,
@@ -17,22 +17,32 @@ import { Recipe } from "../data/recipes";
 export default function FavouritesScreen() {
   const { favourites, toggleFavourite } = useFavourites();
   const [searchQuery, setSearchQuery] = useState("");
+  const router = useRouter();
 
   const windowWidth = Dimensions.get("window").width;
   const cardMargin = 10;
   const minCardWidth = 150;
-  const numColumns = Math.floor(windowWidth / (minCardWidth + cardMargin * 2)) || 1;
-  const cardWidth = (windowWidth - cardMargin * 2 * numColumns) / numColumns;
+  const numColumns =
+    Math.floor(windowWidth / (minCardWidth + cardMargin * 2)) || 1;
+  const cardWidth =
+    (windowWidth - cardMargin * 2 * numColumns) / numColumns;
 
-  const filteredFavourites = favourites.filter((r: Recipe) =>
-    r.name.toLowerCase().includes(searchQuery.toLowerCase())
-  );
+  // ✅ Efficient filtering using useMemo
+  const filteredFavourites = useMemo(() => {
+    const lowerQuery = searchQuery.toLowerCase();
+    return favourites.filter((r: Recipe) =>
+      r.name.toLowerCase().includes(lowerQuery)
+    );
+  }, [searchQuery, favourites]);
 
   const renderItem = ({ item }: { item: Recipe }) => {
     const isFav = favourites.some((r) => r.id === item.id);
 
     return (
-      <View style={[styles.card, { width: cardWidth }]}>
+      <TouchableOpacity
+        style={[styles.card, { width: cardWidth }]}
+        onPress={() => router.push(`/recipe/${item.id}`)} // Navigate to recipe
+      >
         <Image source={item.image} style={styles.image} />
         <View style={styles.cardContent}>
           <Text style={styles.name}>{item.name}</Text>
@@ -40,46 +50,48 @@ export default function FavouritesScreen() {
             <Text style={styles.heart}>{isFav ? "❤️" : "🤍"}</Text>
           </TouchableOpacity>
         </View>
-      </View>
+      </TouchableOpacity>
     );
   };
 
-  // Sticky header (app name + search)
-  const renderHeader = () => (
-    <View style={styles.stickyHeader}>
-      <Text style={styles.appName}>🍳 Recipy</Text>
-      <TextInput
-        placeholder="Search favourites..."
-        value={searchQuery}
-        onChangeText={setSearchQuery}
-        style={styles.searchBar}
+  return (
+    <View style={styles.container}>
+      {/* ✅ App Name + Search Bar */}
+      <View style={styles.searchContainer}>
+        <Text style={styles.appName}>🍳 Recipy</Text>
+        <TextInput
+          placeholder="Search favourites..."
+          value={searchQuery}
+          onChangeText={setSearchQuery} // live search
+          style={styles.searchBar}
+        />
+      </View>
+
+      {/* ✅ Favourites List */}
+      <FlatList
+        data={filteredFavourites}
+        renderItem={renderItem}
+        keyExtractor={(item) => item.id}
+        numColumns={numColumns}
+        key={numColumns} // re-render on orientation change
+        contentContainerStyle={styles.list}
       />
     </View>
-  );
-
-  return (
-    <FlatList
-      data={filteredFavourites}
-      renderItem={renderItem}
-      keyExtractor={(item) => item.id}
-      numColumns={numColumns}
-      key={numColumns}
-      contentContainerStyle={styles.list}
-      stickyHeaderIndices={[0]}
-      ListHeaderComponent={renderHeader}
-    />
   );
 }
 
 const styles = StyleSheet.create({
-  list: { paddingBottom: 20, backgroundColor: "#fff" },
-  stickyHeader: {
+  container: {
+    flex: 1,
     backgroundColor: "#fff",
-    paddingBottom: 10,
+  },
+  searchContainer: {
+    paddingTop: Platform.OS === "ios" ? 50 : 30,
+    paddingHorizontal: 15,
+    paddingBottom: 5,
+    backgroundColor: "#fff",
     zIndex: 10,
     elevation: 5,
-    paddingTop: Platform.OS === "ios" ? 50 : 30,
-    paddingHorizontal: 10,
   },
   appName: {
     fontSize: 28,
@@ -94,6 +106,11 @@ const styles = StyleSheet.create({
     borderColor: "#ccc",
     borderRadius: 10,
     paddingHorizontal: 10,
+    backgroundColor: "#fafafa",
+  },
+  list: {
+    paddingBottom: 20,
+    paddingHorizontal: 5,
   },
   card: {
     margin: 10,
@@ -101,13 +118,25 @@ const styles = StyleSheet.create({
     borderRadius: 10,
     overflow: "hidden",
   },
-  image: { width: "100%", height: 150, resizeMode: "cover" },
+  image: {
+    width: "100%",
+    height: 150,
+    resizeMode: "cover",
+  },
   cardContent: {
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
     padding: 8,
   },
-  name: { fontWeight: "bold", fontSize: 16, flex: 1, flexWrap: "wrap" },
-  heart: { fontSize: 20, marginLeft: 5 },
+  name: {
+    fontWeight: "bold",
+    fontSize: 16,
+    flex: 1,
+    flexWrap: "wrap",
+  },
+  heart: {
+    fontSize: 20,
+    marginLeft: 5,
+  },
 });
